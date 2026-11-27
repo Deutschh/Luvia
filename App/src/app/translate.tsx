@@ -4,6 +4,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBottomNavigation, useBottomNavigationContentInset } from '../components/AppBottomNavigation';
 import { AppGlassCard } from '../components/AppGlassCard';
+import { useGlove } from '../hooks/useGloves';
+import { sessionLabel } from '../ble/bleService';
 
 const BLUE = '#0A6DFF';
 const TEXT = '#111827';
@@ -59,12 +61,10 @@ const TRANSLATION_PRESENTATIONS: Record<TranslationVisualState, TranslationPrese
 
 const CURRENT_STATE: TranslationVisualState = 'waitingGloves';
 
-const GLOVE_STATUS = [
-  { side: 'Esquerda', state: 'Desconectada' },
-  { side: 'Direita', state: 'Desconectada' },
-] as const;
 
 export default function TranslateScreen() {
+  const left = useGlove('left'), right = useGlove('right');
+  const gloveStatus = [{ side: 'Esquerda', state: sessionLabel(left) }, { side: 'Direita', state: sessionLabel(right) }];
   const bottomNavigationContentInset = useBottomNavigationContentInset();
   const presentation = TRANSLATION_PRESENTATIONS[CURRENT_STATE];
 
@@ -89,13 +89,13 @@ export default function TranslateScreen() {
                 <Feather name="bluetooth" size={24} color={BLUE} />
               </View>
               <View style={styles.statusCopy}>
-                <Text style={styles.statusTitle}>Luvas aguardando conexão</Text>
-                <Text style={styles.statusSubtitle}>Conecte as luvas para iniciar a tradução.</Text>
+                <Text style={styles.statusTitle}>Estado das luvas</Text>
+                <Text style={styles.statusSubtitle}>A telemetria está disponível em Luvas. Reconhecimento de sinais em etapa futura.</Text>
               </View>
             </View>
 
             <View style={styles.gloveStatusGrid}>
-              {GLOVE_STATUS.map((glove) => (
+              {gloveStatus.map((glove) => (
                 <View key={glove.side} style={styles.gloveStatusItem}>
                   <View style={styles.gloveStatusLabelRow}>
                     <Feather name="circle" size={12} color={BLUE} />
@@ -139,13 +139,13 @@ export default function TranslateScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Iniciar tradução"
                 accessibilityState={{ disabled: true }}
-                accessibilityHint="Disponível quando as duas luvas estiverem prontas."
+                accessibilityHint="Reconhecimento de sinais ainda não implementado."
               >
                 <Feather name="mic" size={25} color="#94A3B8" />
               </TouchableOpacity>
               <Text style={styles.primaryActionLabel}>Iniciar tradução</Text>
               <Text style={styles.primaryActionHint}>
-                Disponível quando as duas luvas estiverem prontas.
+                Reconhecimento de sinais em etapa futura.
               </Text>
             </View>
           </AppGlassCard>

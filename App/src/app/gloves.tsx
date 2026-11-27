@@ -14,6 +14,12 @@ import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppBottomNavigation, useBottomNavigationContentInset } from '../components/AppBottomNavigation';
 import { AppGlassCard } from '../components/AppGlassCard';
+import { GloveDevicePicker } from '../components/GloveDevicePicker';
+import { GloveDiagnostics } from '../components/GloveDiagnostics';
+import { useGloveTelemetry, useGloves } from '../hooks/useGloves';
+import { useGlovesService } from '../contexts/GlovesContext';
+import { sessionLabel } from '../ble/bleService';
+import { FINGER_NAMES } from '../ble/protocol';
 
 const BLUE = '#0A6DFF';
 const TEXT = '#111827';
@@ -26,63 +32,24 @@ const LUVAS = require('../../assets/images/Luvia/home/luvas.png');
 
 type GloveSide = 'left' | 'right';
 
-type GloveConnectionState =
-  | 'disconnected'
-  | 'connecting'
-  | 'connected'
-  | 'ready'
-  | 'streaming'
-  | 'stale'
-  | 'reconnecting'
-  | 'incompatible'
-  | 'error';
-
-type GlovePresentation = {
-  side: GloveSide;
-  label: string;
-  state: GloveConnectionState;
-  batteryPercent: number | null;
-  sensorsAvailable: boolean | null;
-  calibrated: boolean | null;
-};
-
-const GLOVES: readonly GlovePresentation[] = [
-  {
-    side: 'left',
-    label: 'Luva Esquerda',
-    state: 'disconnected',
-    batteryPercent: null,
-    sensorsAvailable: null,
-    calibrated: null,
-  },
-  {
-    side: 'right',
-    label: 'Luva Direita',
-    state: 'disconnected',
-    batteryPercent: null,
-    sensorsAvailable: null,
-    calibrated: null,
-  },
+const GLOVES: readonly { side: GloveSide; label: string }[] = [
+  { side: 'left', label: 'Luva Esquerda' },
+  { side: 'right', label: 'Luva Direita' },
 ];
-
-const FINGERS = ['Polegar', 'Indicador', 'Médio', 'Anelar', 'Mínimo'] as const;
-
-const CONNECTION_LABELS: Record<GloveConnectionState, string> = {
-  disconnected: 'Desconectada',
-  connecting: 'Conectando',
-  connected: 'Conectada',
-  ready: 'Pronta',
-  streaming: 'Transmitindo',
-  stale: 'Dados interrompidos',
-  reconnecting: 'Reconectando',
-  incompatible: 'Incompatível',
-  error: 'Erro',
-};
 
 export default function GlovesScreen() {
   const bottomNavigationContentInset = useBottomNavigationContentInset();
   const { width } = useWindowDimensions();
   const [selectedSide, setSelectedSide] = useState<GloveSide>('left');
+  const [showPicker, setShowPicker] = useState(false);
+  const summary = useGloves(), service = useGlovesService();
+  const gloves = GLOVES.map(glove => {
+    const session = summary.sessions.find(s => s.assignedHand === glove.side && s.connection !== 'disconnected')
+      ?? summary.sessions.find(s => s.assignedHand === glove.side);
+    return { ...glove, session };
+  });
+  const selected = gloves.find(g => g.side === selectedSide)?.session;
+  const connected = summary.sessions.filter(s => s.connection === 'connected').length;
   const stackGloveCards = width < 390;
 
   return (
@@ -104,14 +71,14 @@ export default function GlovesScreen() {
               <Feather name="bluetooth" size={25} color={BLUE} />
             </View>
             <View style={styles.statusCopy}>
-              <Text style={styles.sectionTitle}>Aguardando conexão</Text>
+              <Text style={styles.sectionTitle}>{connected ? 'Luva conectada' : 'Aguardando conexão'}</Text>
               <Text style={styles.description}>
-                Conecte suas luvas para visualizar os sensores.
+                {connected ? 'Dados reais do hardware. Consulte o estado da telemetria abaixo.' : 'Conecte sua luva para visualizar os sensores.'}
               </Text>
             </View>
             <View style={styles.offlinePill}>
-              <View style={styles.offlineDot} />
-              <Text style={styles.offlineText}>Offline</Text>
+              <View style={[styles.offlineDot, connected > 0 && { backgroundColor: BLUE }]} />
+              <Text style={[styles.offlineText, connected > 0 && { color: BLUE }]}>{connected ? 'BLE' : 'Offline'}</Text>
             </View>
           </AppGlassCard>
 
@@ -121,7 +88,7 @@ export default function GlovesScreen() {
           </View>
 
           <View style={styles.gloveGrid}>
-            {GLOVES.map((glove) => (
+            {gloves.map((glove) => (
               <AppGlassCard
                 key={glove.side}
                 style={[styles.gloveCard, stackGloveCards && styles.gloveCardStacked]}
@@ -133,38 +100,49 @@ export default function GlovesScreen() {
                   <View style={styles.gloveHeadingCopy}>
                     <Text style={styles.gloveTitle}>{glove.label}</Text>
                     <View style={styles.disconnectedRow}>
-                      <View style={styles.offlineDot} />
-                      <Text style={styles.disconnectedText}>
-                        {CONNECTION_LABELS[glove.state]}
+                      <View style={[styles.offlineDot, glove.session?.connection === 'connected' && { backgroundColor: BLUE }]} />
+                      <Text style={[styles.disconnectedText, glove.session?.connection === 'connected' && { color: BLUE }]}>
+                        {sessionLabel(glove.session)}
                       </Text>
                     </View>
                   </View>
                 </View>
 
                 <View style={styles.metricsList}>
-                  <MetricRow label="Estado" value={CONNECTION_LABELS[glove.state]} />
-                  <MetricRow label="Bateria" value={formatBattery(glove.batteryPercent)} />
-                  <MetricRow label="Sensores" value={formatAvailability(glove.sensorsAvailable)} />
-                  <MetricRow label="Calibração" value={formatAvailability(glove.calibrated)} />
+                  <MetricRow label="Estado" value={sessionLabel(glove.session)} />
+                  <MetricRow label="Bateria" value={formatBattery(glove.session?.batteryPercent ?? null)} />
+                  <MetricRow label="BNO055" value={formatAvailability(glove.session?.imuAvailable ?? null)} />
+                  <MetricRow label="Flex calibrados" value={glove.session?.flexCalibrated == null ? '—' : glove.session.flexCalibrated ? 'Sim' : 'Não'} />
                 </View>
+                {glove.session?.error && <Text style={styles.connectionError}>{glove.session.error}</Text>}
+                {glove.session && <View style={{ gap: 10 }}>
+                  {['connected', 'connecting', 'reconnecting'].includes(glove.session.connection) &&
+                    <TouchableOpacity accessibilityRole="button" onPress={() => { void service.disconnect(glove.session!.id); }}>
+                      <Text style={styles.previewButtonText}>{glove.session.connection === 'connected' ? 'Desconectar' : 'Cancelar conexão'}</Text>
+                    </TouchableOpacity>}
+                  {!['connecting', 'reconnecting'].includes(glove.session.connection) &&
+                    <TouchableOpacity accessibilityRole="button" onPress={() => { void service.retry(glove.session!.id); }}>
+                      <Text style={styles.previewButtonText}>{glove.session.connection === 'connected' ? 'Reconectar' : 'Tentar novamente'}</Text>
+                    </TouchableOpacity>}
+                </View>}
               </AppGlassCard>
             ))}
           </View>
 
           <View style={styles.connectionSection}>
             <TouchableOpacity
-              style={styles.disabledButton}
-              disabled
+              style={[styles.disabledButton, { backgroundColor: BLUE, borderColor: BLUE }]}
+              onPress={() => setShowPicker(true)}
               accessibilityRole="button"
-              accessibilityState={{ disabled: true }}
-              accessibilityHint="Disponível na próxima etapa de integração BLE."
+              accessibilityHint="Procura dispositivos próximos e permite conectar uma luva."
             >
-              <Feather name="bluetooth" size={20} color="#94A3B8" />
-              <Text style={styles.disabledButtonText}>Conectar luvas</Text>
+              <Feather name="bluetooth" size={20} color={WHITE} />
+              <Text style={[styles.disabledButtonText, { color: WHITE }]}>Procurar luvas próximas</Text>
             </TouchableOpacity>
             <Text style={styles.connectionHint}>
-              Disponível na próxima etapa de integração BLE.
+              Uma luva física nesta etapa · Bluetooth: {summary.adapter}
             </Text>
+            {summary.error && <Text style={styles.connectionError}>{summary.error}</Text>}
           </View>
 
           <AppGlassCard style={styles.sectionCard}>
@@ -191,18 +169,10 @@ export default function GlovesScreen() {
               />
             </View>
 
-            <View style={styles.sensorList}>
-              {FINGERS.map((finger) => (
-                <View key={finger} style={styles.sensorRow}>
-                  <View style={styles.sensorNameRow}>
-                    <View style={styles.neutralDot} />
-                    <Text style={styles.sensorName}>{finger}</Text>
-                  </View>
-                  <Text style={styles.sensorStatus}>Aguardando dados</Text>
-                </View>
-              ))}
-            </View>
+            <FlexValues id={selected?.id} />
           </AppGlassCard>
+
+          <GloveDiagnostics id={selected?.id} />
 
           <AppGlassCard style={styles.sectionCard}>
             <View style={styles.cardHeading}>
@@ -211,7 +181,9 @@ export default function GlovesScreen() {
               </View>
               <View style={styles.headingText}>
                 <Text style={styles.sectionTitle}>Calibração</Text>
-                <Text style={styles.description}>Nenhum dado de calibração disponível.</Text>
+                <Text style={styles.description}>{selected?.calibration
+                  ? `BNO SYS/G/A/M: ${selected.calibration.system}/${selected.calibration.gyroscope}/${selected.calibration.accelerometer}/${selected.calibration.magnetometer} · Flex: ${selected.flexCalibrated ? 'calibrados' : 'não calibrados'}. Último pacote recebido.`
+                  : 'Nenhum dado de calibração disponível.'}</Text>
               </View>
             </View>
 
@@ -236,8 +208,23 @@ export default function GlovesScreen() {
       </View>
 
       <AppBottomNavigation activeRoute="gloves" />
+      {showPicker && <GloveDevicePicker initialHand={selectedSide} onClose={() => setShowPicker(false)} />}
     </SafeAreaView>
   );
+}
+
+function FlexValues({ id }: { id: string | undefined }) {
+  const snapshot = useGloveTelemetry(id), p = snapshot?.latest?.packet;
+  return <View style={styles.sensorList}>
+    {snapshot && snapshot.summary.telemetry !== 'active' && p && <Text style={styles.connectionHint}>Últimos valores recebidos · telemetria interrompida</Text>}
+    {FINGER_NAMES.map((finger, i) => <View key={finger} style={styles.sensorRow}>
+      <View style={styles.sensorNameRow}>
+        <View style={[styles.neutralDot, p && snapshot?.summary.telemetry === 'active' && { backgroundColor: BLUE }]} />
+        <Text style={styles.sensorName}>{finger}</Text>
+      </View>
+      <Text style={styles.sensorStatus}>{p ? `${p.flex[i]} / 1000 · ${(p.flex[i] / 10).toFixed(1)}%` : 'Aguardando dados'}</Text>
+    </View>)}
+  </View>;
 }
 
 function MetricRow({ label, value }: { label: string; value: string }) {
@@ -315,6 +302,7 @@ const styles = StyleSheet.create({
   disabledButton: { minHeight: 54, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 27, borderWidth: 1, borderColor: BORDER, backgroundColor: '#EEF2F7', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   disabledButtonText: { flexShrink: 1, fontSize: 14, fontFamily: 'PoppinsM', color: '#94A3B8' },
   connectionHint: { fontSize: 11, lineHeight: 17, fontFamily: 'Poppins', color: MUTED, textAlign: 'center' },
+  connectionError: { fontSize: 11, lineHeight: 17, fontFamily: 'Poppins', color: '#B91C1C' },
   sectionCard: { padding: 18, gap: 16 },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#E8F1FF', alignItems: 'center', justifyContent: 'center' },

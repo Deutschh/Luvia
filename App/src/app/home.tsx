@@ -19,6 +19,9 @@ import { AppBottomNavigation, useBottomNavigationContentInset } from '../compone
 import { AppGlassCard } from '../components/AppGlassCard';
 import { useAuth } from '../contexts/AuthContext';
 import { getMe, normalizeAvatarUrl } from '../services/userService';
+import { useGlove, useGloves } from '../hooks/useGloves';
+import { sessionLabel } from '../ble/bleService';
+import type { GloveSide } from '../types/glove';
 
 const BLUE = '#0A6DFF';
 const TEXT = '#152341';
@@ -34,6 +37,11 @@ const BEMESTAR = require('../../assets/images/Luvia/home/bem-estar.png');
 const LUVAS = require('../../assets/images/Luvia/home/luvas.png');
 
 export default function HomeScreen() {
+  const gloves = useGloves();
+  const connections = gloves.sessions.filter(s => s.connection === 'connected').length;
+  const streaming = gloves.sessions.filter(s => s.connection === 'connected' && s.telemetry === 'active').length;
+  const connectionTitle = connections ? `${connections} luva conectada${connections > 1 ? 's' : ''}` : 'Luvas desconectadas';
+  const connectionSubtitle = streaming ? 'Telemetria ativa' : 'Aguardando dados das luvas';
   const { user } = useAuth();
   const [profile, setProfile] = useState({
     name: user?.name ?? '',
@@ -136,15 +144,15 @@ export default function HomeScreen() {
                   style={[styles.connectionPill, wideGreeting && styles.flexible]}
                   activeOpacity={0.85}
                   accessibilityRole="button"
-                  accessibilityLabel="Luvas desconectadas. Aguardando conexão. Abrir Luvas"
+                  accessibilityLabel={`${connectionTitle}. ${connectionSubtitle}. Abrir Luvas`}
                   onPress={() => router.push('/gloves')}
                 >
                   <View style={styles.connectionIcon}>
                     <Feather name="bluetooth" size={22} color={WHITE} />
                   </View>
                   <View style={styles.connectionCopy}>
-                    <Text style={styles.connectionTitle}>Luvas desconectadas</Text>
-                    <Text style={styles.connectionSubtitle}>Aguardando conexão</Text>
+                    <Text style={styles.connectionTitle}>{connectionTitle}</Text>
+                    <Text style={styles.connectionSubtitle}>{connectionSubtitle}</Text>
                   </View>
                   <Feather name="chevron-right" size={20} color={WHITE} />
                 </TouchableOpacity>
@@ -159,8 +167,8 @@ export default function HomeScreen() {
 
           <View style={styles.content}>
             <View style={[styles.glovesRow, singleColumnGloves && styles.vertical]}>
-              <GloveCard label="Luva Esquerda" stacked={singleColumnGloves} />
-              <GloveCard label="Luva Direita" stacked={singleColumnGloves} />
+              <GloveCard side="left" label="Luva Esquerda" stacked={singleColumnGloves} />
+              <GloveCard side="right" label="Luva Direita" stacked={singleColumnGloves} />
             </View>
 
             <AppGlassCard style={[styles.sectionCard, styles.glassSurface]} borderRadius={28}>
@@ -266,13 +274,15 @@ function UserAvatar({ avatarUrl, initials }: { avatarUrl?: string | null; initia
   );
 }
 
-function GloveCard({ label, stacked }: { label: string; stacked: boolean }) {
+function GloveCard({ side, label, stacked }: { side: GloveSide; label: string; stacked: boolean }) {
+  const session = useGlove(side), active = session?.connection === 'connected' && session.telemetry === 'active';
+  const state = sessionLabel(session);
   return (
     <TouchableOpacity
       style={[styles.gloveTouchable, !stacked && styles.gloveColumn]}
       activeOpacity={0.85}
       accessibilityRole="button"
-      accessibilityLabel={`${label}. Offline. Sensores inativos. Abrir Luvas`}
+      accessibilityLabel={`${label}. ${state}. Abrir Luvas`}
       onPress={() => router.push('/gloves')}
     >
       <AppGlassCard style={[styles.gloveCard, styles.glassSurface]} borderRadius={28}>
@@ -280,14 +290,14 @@ function GloveCard({ label, stacked }: { label: string; stacked: boolean }) {
           <Image source={LUVAS} style={styles.gloveIcon} resizeMode="contain" />
           <View style={styles.offlineBadge}>
             <View style={styles.offlineDot} />
-            <Text style={styles.offlineText}>Offline</Text>
+            <Text style={[styles.offlineText, active && { color: BLUE }]}>{active ? 'Online' : state}</Text>
           </View>
         </View>
         <Text style={styles.gloveLabel}>{label}</Text>
         <View style={styles.sensorPlaceholder}>
           <Text style={styles.sensorValue}>—</Text>
         </View>
-        <Text style={styles.sensorCaption}>Sensores inativos</Text>
+        <Text style={styles.sensorCaption}>{active ? 'Sensores transmitindo' : 'Sem telemetria atual'}</Text>
       </AppGlassCard>
     </TouchableOpacity>
   );

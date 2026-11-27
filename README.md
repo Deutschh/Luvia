@@ -199,6 +199,10 @@ Os links enviados atualmente pela API usam `luvia://` e abrem o Preview. O Devel
 - Registrar a recuperação de senha por deep link no Development como não suportada nesta etapa.
 - Encerrar o Metro e confirmar que a indisponibilidade do servidor de desenvolvimento é informada, comportamento esperado desse tipo de build.
 
+## Integração BLE real
+
+Para conectar a luva física no Development Build, consulte [Integração BLE e teste no Galaxy S26](docs/ble-integration-validation.md) e o [protocolo físico de 66 bytes](docs/ble-protocol.md). Expo Go não oferece suporte BLE nativo. O APK já compilado pode ser reutilizado nas alterações somente TypeScript.
+
 ## Rodar a API
 
 ```powershell
