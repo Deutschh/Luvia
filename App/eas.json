@@ -15,6 +15,7 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "autoIncrement": true,
       "env": {
         "APP_VARIANT": "preview"
       },
@@ -23,7 +24,6 @@
       }
     },
     "production": {
-      "autoIncrement": true,
       "env": {
         "APP_VARIANT": "production"
       }
