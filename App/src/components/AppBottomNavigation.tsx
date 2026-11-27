@@ -86,7 +86,7 @@ export function AppBottomNavigation({
           <TranslateNavItem active={activeRoute === 'translate'} onPress={() => navigate('/translate')} />
           <View pointerEvents="box-none" style={styles.sideItems}>
             <NavItem source={LUVAS} label="Luvas" active={activeRoute === 'gloves'} onPress={() => navigate('/gloves')} />
-            <NavItem source={CONFIGURACOES} label="Configurações" active={activeRoute === 'settings'} onPress={() => navigate('/settings')} />
+            <NavItem source={CONFIGURACOES} label="Opções" active={activeRoute === 'settings'} onPress={() => navigate('/settings')} />
           </View>
         </View>
       </View>

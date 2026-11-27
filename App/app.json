@@ -45,6 +45,14 @@
       "expo-web-browser",
       "expo-secure-store",
       [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "A Luvia usa Bluetooth para receber os sensores das suas luvas."
+        }
+      ],
+      [
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.740321488838-8vdas7acqma2jnng5cqkpil03n9v3nkf"

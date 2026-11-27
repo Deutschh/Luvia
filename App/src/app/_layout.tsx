@@ -19,6 +19,7 @@ import {
   SafeAreaView,
 } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { checkBleNativeGate } from '../ble/nativeGate';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -54,6 +55,12 @@ function getCurrentRoute(segments: string[]) {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (__DEV__) void checkBleNativeGate().then(
+      result => console.info('LUVIA_NATIVE_GATE', JSON.stringify(result)),
+      error => console.error('LUVIA_NATIVE_GATE_FAILED', String(error)),
+    );
+  }, []);
   const [loaded, error] = useFonts({
     'Poppins': require('../../assets/fonts/poppins-regular.ttf'),
     'MazzardH-Medium': require('../../assets/fonts/mazzard-h-medium.otf'),

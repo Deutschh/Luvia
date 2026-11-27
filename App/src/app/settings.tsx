@@ -223,7 +223,7 @@ export default function SettingsScreen() {
       
       <View style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Configurações</Text>
+          <Text style={styles.headerTitle}>Opções</Text>
         </View>
 
         <ScrollView 
